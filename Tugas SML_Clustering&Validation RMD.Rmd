@@ -1,0 +1,633 @@
+---
+title: ""
+author: "Nazwa Khoirina"
+date: ""
+output:
+  rmdformats::readthedown:
+    toc_depth: 3
+
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+<style>
+body {
+  font-family: "Times New Roman", Times, serif;
+  font-size: 12pt;
+}
+</style>
+
+::: {style="text-align: center;"}
+
+# **ANALISIS CLUSTERING PADA DATASET WHOLESALE CUSTOMERS**
+
+### Menggunakan Metode K-Means dan Hierarchical Clustering
+
+<br>
+
+**Tugas ini disusun untuk memenuhi tugas mata kuliah**  
+**Statistical Machine Learning**
+
+<br><br>
+
+**Dosen Pengampu:**  
+Dr.nat.techn Weksi Budiaji, S.Si., M.Sc.
+
+<br><br>
+
+![](logo_untirta.png){width=200px}
+
+<br><br>
+
+**Disusun oleh:**
+
+<table style="margin:auto; border:none;">
+<tr><td style="border:none;">Nama</td><td style="border:none;">:</td><td style="border:none;">Nazwa Khoirina</td></tr>
+<tr><td style="border:none;">NIM</td><td style="border:none;">:</td><td style="border:none;">3338240005</td></tr>
+<tr><td style="border:none;">Kelas</td><td style="border:none;">:</td><td style="border:none;">4B Statistika</td></tr>
+</table>
+
+<br><br><br>
+
+**PROGRAM STUDI STATISTIKA**  
+**FAKULTAS TEKNIK**  
+**UNIVERSITAS SULTAN AGENG TIRTAYASA**  
+**2026**
+
+:::
+
+# 1. Import Library
+
+```{r echo=TRUE, message=FALSE, warning=FALSE}
+# Import Library
+library(tidyverse)
+library(cluster)
+library(factoextra)
+
+```
+
+# 2. Import Dataset
+
+```{r}
+# Import dataset Wholesale Customers
+data_customers <- read.csv("C:/Users/user/OneDrive - untirta.ac.id/SEMESTER 4/KUMPULAN MATERI KULIAH/Statistical Machine Learning/TUGAS/TUGAS AFTER UTS/Tugas Validation/Wholesale customers data.csv")
+
+# Melihat 6 data pertama
+head(data_customers)
+
+```
+
+## 2.1 Sumber Data
+
+<p style="text-align: justify;">
+Dataset yang digunakan dalam analisis ini adalah Wholesale Customers Dataset yang diperoleh dari UCI Machine Learning Repository. Dataset ini berisi informasi pengeluaran tahunan pelanggan grosir pada beberapa kategori produk. Dataset terdiri atas 440 observasi dan 8 variabel.
+
+Sumber dataset: [Wholesale Customers Dataset](https://archive.ics.uci.edu/dataset/292/wholesale+customers)
+
+</p>
+
+## 2.2 Deskripsi Variabel
+
+| Variabel | Deskripsi | Tipe Data |
+|-----------|-----------|-----------|
+| Fresh | Pengeluaran tahunan pelanggan untuk produk segar (*fresh products*) | Numerik (Kontinu) |
+| Milk | Pengeluaran tahunan pelanggan untuk produk susu (*milk products*) | Numerik (Kontinu) |
+| Grocery | Pengeluaran tahunan pelanggan untuk produk kebutuhan sehari-hari (*grocery products*) | Numerik (Kontinu) |
+| Frozen | Pengeluaran tahunan pelanggan untuk produk beku (*frozen products*) | Numerik (Kontinu) |
+| Detergents_Paper | Pengeluaran tahunan pelanggan untuk produk deterjen dan kertas | Numerik (Kontinu) |
+| Delicassen | Pengeluaran tahunan pelanggan untuk produk delicatessen | Numerik (Kontinu) |
+| Channel | Saluran pelanggan, yaitu Horeca (Hotel/Restaurant/Café) atau Retail | Kategorik (Nominal) |
+| Region | Wilayah pelanggan, yaitu Lisbon, Oporto, atau wilayah lainnya | Kategorik (Nominal) |
+
+# 3. Data Preprocessing
+
+```{r}
+# Cek struktur data
+str(data_customers)
+
+
+# Cek ringkasan data
+summary(data_customers)
+
+# Cek missing value
+colSums(is.na(data_customers))
+
+# Lihat nama kolom
+colnames(data_customers)
+
+# Mengambil hanya variabel numerik untuk clustering
+# (hapus Channel & Region)
+data_cluster <- data_customers[, c("Fresh", "Milk", "Grocery", 
+                                   "Frozen", "Detergents_Paper", "Delicassen")]
+
+
+# Cek hasil data yang sudah dipilih
+head(data_cluster)
+
+```
+
+**Pemeriksaan Struktur Data**
+
+<p style="text-align: justify;">
+Fungsi str() digunakan untuk melihat struktur dataset, meliputi jumlah observasi, jumlah variabel, nama variabel, serta tipe data masing-masing variabel. Berdasarkan hasil yang diperoleh, dataset terdiri atas 440 observasi dan 8 variabel, yang mencakup dua variabel kategorik (Channel dan Region) serta enam variabel numerik (Fresh, Milk, Grocery, Frozen, Detergents_Paper, dan Delicassen).
+</p>
+
+**Pemeriksaan Ringkasan Data**
+
+<p style="text-align: justify;">
+Fungsi summary() digunakan untuk memperoleh informasi statistik deskriptif setiap variabel, seperti nilai minimum, kuartil, median, rata-rata, dan maksimum. Ringkasan data menunjukkan bahwa setiap variabel memiliki rentang nilai yang cukup berbeda sehingga perlu dilakukan proses scaling sebelum clustering.
+</p>
+
+**Pemeriksaan Missing Value**
+
+<p style="text-align: justify;">
+Fungsi colSums(is.na()) digunakan untuk memeriksa keberadaan data yang hilang pada setiap variabel. Hasil pemeriksaan menunjukkan bahwa seluruh variabel memiliki nilai missing sebanyak 0, sehingga tidak diperlukan penanganan missing value.
+</p>
+
+**Pemeriksaan Nama Variabel**
+
+<p style="text-align: justify;">
+Fungsi colnames() digunakan untuk menampilkan nama seluruh variabel dalam dataset. Pemeriksaan ini dilakukan untuk memastikan nama variabel telah sesuai dan dapat digunakan pada tahap analisis berikutnya.
+</p>
+
+**Pemilihan Variabel untuk Clustering**
+
+<p style="text-align: justify;">
+Pada tahap clustering hanya digunakan variabel numerik, yaitu Fresh, Milk, Grocery, Frozen, Detergents_Paper, dan Delicassen. Variabel Channel dan Region tidak digunakan karena merupakan variabel kategorik yang tidak merepresentasikan besaran pengeluaran pelanggan. Oleh karena itu, kedua variabel tersebut dikeluarkan dari proses clustering.
+</p>
+
+# 4. Data Scaling
+
+```{r}
+data_scaled <- scale(data_cluster)
+
+# Melihat hasil scaling 
+head(data_scaled)
+
+```
+
+
+**Data Scaling**
+
+<p style="text-align: justify;">
+Pada tahap ini dilakukan proses *scaling* menggunakan fungsi `scale()`. Tujuan dari scaling adalah menyamakan skala seluruh variabel sehingga perbedaan rentang nilai antar variabel
+</p>
+
+<p style="text-align: justify;">
+Scaling perlu dilakukan karena setiap variabel memiliki rentang nilai yang berbeda. Sebagai contoh, variabel **Fresh** memiliki nilai maksimum sebesar 112.151, sedangkan variabel **Delicassen** memiliki nilai maksimum sebesar 47.943. Jika data tidak dilakukan scaling, variabel dengan nilai yang lebih besar akan lebih dominan dalam perhitungan jarak dibandingkan variabel lainnya.
+</p>
+
+<p style="text-align: justify;">
+Hasil scaling menunjukkan bahwa data telah diubah ke dalam bentuk nilai standar (*z-score*). Nilai positif menunjukkan bahwa suatu observasi berada di atas rata-rata variabel tersebut, sedangkan nilai negatif menunjukkan bahwa observasi berada di bawah rata-rata. Sebagai contoh, pada observasi pertama nilai **Milk** sebesar 0,523 menunjukkan bahwa pengeluaran produk susu berada di atas rata-rata, sedangkan nilai **Frozen** sebesar -0,589 menunjukkan bahwa pengeluaran produk beku berada di bawah rata-rata.
+</p>
+
+<p style="text-align: justify;">
+Data hasil scaling selanjutnya digunakan dalam proses clustering agar pengelompokan data tidak dipengaruhi oleh perbedaan satuan maupun rentang nilai antar variabel.
+</p>
+
+
+# 5. Menentukan Jumlah Cluster Optimal
+
+## 5.1 Elbow Method
+
+```{r}
+# Menentukan jumlah cluster dengan Elbow Method
+
+set.seed(123)
+
+wss <- vector()
+
+for (i in 1:10) {
+  wss[i] <- sum(kmeans(data_scaled, centers = i, nstart = 25)$withinss)
+}
+
+plot(1:10, wss, type = "b", pch = 19,
+     xlab = "Jumlah Cluster (K)",
+     ylab = "Within Sum of Squares (WSS)",
+     main = "Elbow Method")
+
+```
+
+**Elbow Method**
+
+<p style="text-align: justify;">
+Metode Elbow digunakan untuk menentukan jumlah cluster optimal dengan melihat hubungan antara jumlah cluster (K) dan nilai *Within Sum of Squares* (WSS). Nilai WSS menunjukkan tingkat variasi data di dalam cluster, sehingga semakin kecil nilai WSS menunjukkan cluster yang semakin homogen.
+</p>
+
+<p style="text-align: justify;">
+Berdasarkan grafik Elbow Method, nilai WSS mengalami penurunan yang cukup tajam dari K = 1 hingga K = 4. Setelah K = 4, penurunan WSS cenderung melandai sehingga penambahan jumlah cluster tidak memberikan pengurangan WSS yang signifikan. Titik perubahan pola tersebut membentuk "siku" (*elbow*) pada K = 4.
+</p>
+
+<p style="text-align: justify;">
+Oleh karena itu, jumlah cluster yang dipilih untuk proses clustering selanjutnya adalah sebanyak **4 cluster**.
+</p>
+
+
+
+## 5.2 Dendrogram (Hierarchical Clustering)
+
+```{r}
+# Dendrogram (Hierarchical Clustering)
+
+
+# Menghitung matriks jarak Euclidean
+dist_matrix <- dist(data_scaled, method = "euclidean")
+
+# Membentuk hierarchical clustering dengan metode Ward
+hc <- hclust(dist_matrix, method = "ward.D2")
+
+# Menampilkan dendrogram
+plot(hc,
+     main = "Dendrogram Hierarchical Clustering",
+     xlab = "",
+     sub = "",
+     cex = 0.8)
+
+# Menambahkan batas 4 cluster
+rect.hclust(hc, k = 4, border = "red")
+
+```
+
+**Dendrogram Hierarchical Clustering**
+
+<p style="text-align: justify;">
+Pada analisis hierarchical clustering digunakan metode **Ward.D2** karena metode ini mengelompokkan data dengan cara meminimalkan variasi di dalam setiap cluster. Dengan demikian, objek-objek yang berada dalam satu cluster cenderung memiliki karakteristik yang lebih homogen dibandingkan metode hierarchical lainnya. Selain itu, metode Ward sering digunakan karena mampu menghasilkan struktur cluster yang relatif jelas dan seimbang.
+</p>
+
+<p style="text-align: justify;">
+Berdasarkan dendrogram yang dihasilkan, terlihat bahwa objek-objek digabungkan secara bertahap berdasarkan tingkat kemiripannya. Semakin rendah nilai *height*, semakin mirip objek atau kelompok yang digabungkan. Sebaliknya, penggabungan pada *height* yang lebih tinggi menunjukkan bahwa kelompok yang digabungkan memiliki perbedaan yang lebih besar.
+</p>
+
+<p style="text-align: justify;">
+Pada dendrogram, garis batas merah menunjukkan pemotongan dendrogram menjadi 4 cluster. Pemilihan 4 cluster dilakukan agar diperoleh kelompok data yang masih memiliki tingkat kemiripan yang tinggi di dalam cluster, namun tetap dapat membedakan karakteristik antar cluster. Jumlah cluster tersebut juga sesuai dengan hasil Elbow Method yang menunjukkan bahwa 4 cluster merupakan jumlah cluster yang paling optimal untuk data ini.
+</p>
+
+
+# 6. Clustering
+
+## 6.1 K-Means Clustering
+
+```{r}
+# jumlah cluster (k) = 4
+
+set.seed(123)
+
+kmeans_result <- kmeans(data_scaled,
+                        centers = 4,
+                        nstart = 25)
+
+# Mengambil hasil cluster dari K-Means
+cluster_kmeans <- kmeans_result$cluster
+
+
+# Menambahkan hasil cluster ke dataset
+data_customers$cluster_kmeans <- cluster_kmeans
+
+# Melihat jumlah anggota pada setiap cluster
+table(data_customers$cluster_kmeans)
+
+# Menampilkan pusat cluster
+kmeans_result$centers
+
+```
+
+**K-Means Clustering**
+
+<p style="text-align: justify;">
+Proses clustering dilakukan menggunakan metode K-Means dengan jumlah cluster sebanyak 4 sesuai hasil yang diperoleh dari Elbow Method. Metode K-Means bekerja dengan mengelompokkan data ke dalam cluster berdasarkan kedekatan jarak terhadap pusat cluster (*centroid*).
+</p>
+
+<p style="text-align: justify;">
+Berdasarkan hasil clustering, diperoleh jumlah anggota pada masing-masing cluster sebagai berikut:
+</p>
+
+-  Cluster 1 : 1 pelanggan
+
+-  Cluster 2 : 328 pelanggan
+
+-  Cluster 3 : 43 pelanggan
+
+-  Cluster 4 : 68 pelanggan
+
+<p style="text-align: justify;">
+Hasil tersebut menunjukkan bahwa sebagian besar pelanggan tergabung ke dalam Cluster 2, sedangkan Cluster 1 hanya berisi satu pelanggan. Hal ini mengindikasikan adanya pelanggan yang memiliki karakteristik pengeluaran yang sangat berbeda dibandingkan pelanggan lainnya sehingga membentuk cluster tersendiri.
+</P>
+
+<p style="text-align: justify;">
+Selain menghasilkan pengelompokan data, metode K-Means juga menghasilkan pusat cluster (*centroid*) yang menunjukkan rata-rata nilai standar (*z-score*) untuk setiap variabel pada masing-masing cluster. Nilai centroid ini dapat digunakan untuk memahami karakteristik setiap cluster berdasarkan pola pengeluaran pelanggan pada berbagai kategori produk.
+</p>
+
+**Karakteristik Cluster**
+
+Berdasarkan nilai centroid yang diperoleh, karakteristik masing-masing cluster dapat dijelaskan sebagai berikut.
+
+| Cluster   | Variabel Dominan (Nilai Centroid)                       | Karakteristik                                                                                                                                                                                                                                 |
+| --------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cluster 1 | Delicassen (16,460), Frozen (6,893), Milk (5,170)       | Memiliki pengeluaran yang sangat tinggi pada produk delicatessen, produk beku, dan produk susu. Cluster ini hanya berisi satu pelanggan sehingga dapat dianggap memiliki pola pengeluaran yang sangat berbeda dibandingkan pelanggan lainnya. |
+| Cluster 2 | Tidak terdapat nilai centroid yang menonjol             | Memiliki nilai rata-rata di bawah rata-rata keseluruhan pada hampir semua kategori produk. Cluster ini merupakan cluster terbesar dengan 328 pelanggan.                                                                                       |
+| Cluster 3 | Detergents_Paper (2,255), Grocery (2,223), Milk (1,850) | Memiliki pengeluaran yang tinggi pada produk susu, kebutuhan sehari-hari, serta deterjen dan kertas.                                                                                                                                          |
+| Cluster 4 | Fresh (1,598), Frozen (1,034)                           | Memiliki pengeluaran yang relatif tinggi pada produk segar dan produk beku dibandingkan kategori produk lainnya.                                                                                                                              |
+
+Dari hasil tersebut dapat dilihat bahwa setiap cluster memiliki pola pengeluaran yang berbeda sehingga dapat merepresentasikan segmen pelanggan dengan karakteristik pembelian yang berbeda pula.
+
+## 6.2 Hierarchical Clustering
+
+```{r}
+# Membentuk 4 cluster dari hasil hierarchical clustering
+cluster_hc <- cutree(hc, k = 4)
+
+# Menambahkan hasil cluster ke dataset
+data_customers$cluster_hc <- cluster_hc
+
+# Melihat jumlah anggota pada setiap cluster
+table(data_customers$cluster_hc)
+
+
+```
+**Hierarchical Clustering**
+
+<p style="text-align: justify;">
+Proses hierarchical clustering dilakukan menggunakan metode Ward.D2 dengan jumlah cluster sebanyak 4 sesuai hasil yang diperoleh dari dendrogram. Pembentukan cluster dilakukan dengan memotong dendrogram pada tingkat tertentu sehingga diperoleh empat kelompok pelanggan.
+</p>
+
+<p style="text-align: justify;">
+Berdasarkan hasil clustering, diperoleh jumlah anggota pada masing-masing cluster sebagai berikut:</p>
+
+-  Cluster 1 : 153 pelanggan
+
+-  Cluster 2 : 281 pelanggan
+
+-  Cluster 3 : 5 pelanggan
+
+-  Cluster 4 : 1 pelanggan
+
+<p style="text-align: justify;">
+Hasil tersebut menunjukkan bahwa sebagian besar pelanggan tergabung ke dalam Cluster 2 dan Cluster 1, sedangkan Cluster 3 dan Cluster 4 hanya berisi sedikit pelanggan. Hal ini mengindikasikan adanya beberapa pelanggan yang memiliki karakteristik yang cukup berbeda dibandingkan mayoritas pelanggan lainnya.
+</p>
+
+
+# 7. Visualisasi Cluster
+
+## 7.1 Visualisasi K-Means
+
+```{r}
+# Visualisasi hasil K-Means
+
+fviz_cluster(kmeans_result,
+             data = data_scaled,
+             ellipse.type = "convex",
+             ggtheme = theme_minimal(),
+             main = "Visualisasi Cluster K-Means")
+
+```
+
+**Visualisasi Cluster K-Means**
+
+<p style="text-align: justify;">
+Visualisasi cluster digunakan untuk melihat pola pengelompokan data hasil metode K-Means. Pada grafik terlihat bahwa data berhasil dikelompokkan ke dalam empat cluster yang ditunjukkan oleh warna dan simbol yang berbeda.
+</p>
+
+<p style="text-align: justify;">
+Secara umum, Cluster 2 dan Cluster 4 memiliki jumlah anggota yang relatif banyak dan berada pada area yang saling berdekatan. Sementara itu, Cluster 3 terlihat lebih terpisah dari sebagian besar data, dan Cluster 1 hanya terdiri dari satu observasi yang berada jauh dari kelompok lainnya. Kondisi ini menunjukkan bahwa observasi tersebut memiliki karakteristik yang sangat berbeda dibandingkan pelanggan lainnya.
+</p>
+
+<p style="text-align: justify;">
+Meskipun masih terdapat beberapa area yang saling berdekatan antar cluster, hasil visualisasi menunjukkan bahwa metode K-Means mampu membentuk empat kelompok pelanggan dengan karakteristik yang berbeda.
+</p>
+
+
+## 7.2 Visualisasi Hierarchical Clustering
+
+```{r}
+# Visualisasi hasil Hierarchical Clustering
+
+fviz_cluster(list(data = data_scaled,
+                  cluster = cluster_hc),
+             geom = "point",
+             ellipse.type = "convex",
+             ggtheme = theme_minimal(),
+             main = "Visualisasi Cluster Hierarchical")
+
+```
+
+**Visualisasi Hierarchical Clustering**
+
+<p style="text-align: justify;">
+Visualisasi cluster digunakan untuk melihat hasil pengelompokan data menggunakan metode Hierarchical Clustering. Pada grafik terlihat bahwa data terbagi ke dalam empat cluster yang ditunjukkan oleh warna dan simbol yang berbeda.
+</p>
+
+<p style="text-align: justify;">
+Secara umum, Cluster 1 dan Cluster 2 memiliki jumlah anggota yang lebih banyak dibandingkan cluster lainnya. Sementara itu, Cluster 3 hanya berisi beberapa observasi yang terpisah cukup jauh dari kelompok utama, dan Cluster 4 hanya terdiri dari satu observasi yang berada jauh dari cluster lainnya. Hal ini menunjukkan adanya pelanggan dengan karakteristik yang berbeda dibandingkan sebagian besar pelanggan dalam dataset.
+</p>
+
+<p style="text-align: justify;">
+Meskipun masih terdapat beberapa area yang saling berdekatan antara Cluster 1 dan Cluster 2, hasil visualisasi menunjukkan bahwa metode Hierarchical Clustering mampu membentuk kelompok pelanggan berdasarkan tingkat kemiripan karakteristik pengeluaran yang dimiliki.
+</p>
+
+# 8. Evaluasi Cluster
+
+## 8.1 Silhouette Score K-Means
+
+```{r}
+
+# Menghitung silhouette score K-Means
+
+sil_kmeans <- silhouette(cluster_kmeans,
+                         dist(data_scaled))
+
+# Nilai rata-rata silhouette K-Means
+
+mean(sil_kmeans[, 3])
+```
+<p style="text-align: justify;">
+Berdasarkan hasil perhitungan, diperoleh rata-rata Silhouette Score sebesar 0,4042. Nilai tersebut menunjukkan bahwa hasil clustering menggunakan metode K-Means memiliki kualitas yang cukup baik, dengan pemisahan cluster yang cukup jelas meskipun masih terdapat beberapa observasi yang berada dekat dengan cluster lain.</p>
+
+## 8.2 Silhouette Score Hierarchical Clustering
+
+```{r}
+# Menghitung silhouette score Hierarchical Clustering
+
+sil_hc <- silhouette(cluster_hc,
+                     dist(data_scaled))
+
+# Nilai rata-rata silhouette Hierarchical Clustering
+
+mean(sil_hc[, 3])
+
+```
+
+<p style="text-align: justify;">
+Berdasarkan hasil perhitungan, diperoleh rata-rata Silhouette Score sebesar 0,2670. Nilai tersebut menunjukkan bahwa hasil clustering menggunakan metode Hierarchical Clustering memiliki kualitas yang lebih rendah dibandingkan K-Means karena pemisahan antar cluster masih kurang jelas.</p>
+
+
+<p style="text-align: justify;">
+Berdasarkan nilai Silhouette Score, metode K-Means menghasilkan performa clustering yang lebih baik dibandingkan Hierarchical Clustering karena memiliki nilai silhouette yang lebih tinggi (0,4042 > 0,2670).</p>
+
+## 8.4 Visualisasi Silhouette K-Means
+
+```{r}
+fviz_silhouette(sil_kmeans)
+
+```
+
+<p style="text-align: justify;">
+Berdasarkan silhouette plot, sebagian besar observasi pada Cluster 2 memiliki nilai silhouette positif dan relatif tinggi, yang menunjukkan bahwa anggota cluster tersebut memiliki tingkat kemiripan yang baik dengan cluster tempatnya berada. Sementara itu, beberapa observasi pada Cluster 3 dan Cluster 4 memiliki nilai silhouette yang mendekati nol bahkan negatif, yang menunjukkan adanya observasi yang berada di dekat batas antar cluster. Secara keseluruhan, rata-rata silhouette width sebesar 0,40 menunjukkan bahwa hasil clustering K-Means memiliki kualitas pengelompokan yang cukup baik.</p>
+
+## 8.5 Visualisasi Silhouette Hierarchical Clustering
+
+```{r}
+fviz_silhouette(sil_hc)
+```
+
+**Visualisasi Silhouette Hierarchical Clustering**
+
+<p style="text-align: justify;">
+Berdasarkan silhouette plot, sebagian besar observasi memiliki nilai silhouette positif sehingga menunjukkan bahwa pengelompokan yang terbentuk masih cukup baik. Namun, terdapat beberapa observasi dengan nilai silhouette yang mendekati nol bahkan bernilai negatif, terutama pada Cluster 1 dan Cluster 2. Hal ini menunjukkan bahwa masih terdapat beberapa observasi yang berada dekat dengan batas antar cluster atau kurang sesuai dengan cluster tempatnya berada.</p>
+
+<p style="text-align: justify;">
+Cluster 2 memiliki rata-rata silhouette width tertinggi sebesar 0,30 sehingga menunjukkan kualitas pengelompokan yang relatif lebih baik dibandingkan cluster lainnya. Sementara itu, Cluster 4 hanya terdiri dari satu observasi sehingga memiliki nilai silhouette sebesar 0,00. Secara keseluruhan, rata-rata silhouette width sebesar 0,27 menunjukkan bahwa hasil Hierarchical Clustering memiliki kualitas pengelompokan yang cukup, namun pemisahan antar cluster masih belum terlalu kuat.
+</p>
+
+## 8.6 Relative Validation (Bootstrap dan Consensus Matrix) K-Means
+
+```{r echo=TRUE, message=FALSE, warning=FALSE}
+library(kmed)
+
+# Matriks jarak
+dist_data <- dist(data_scaled)
+
+# Fungsi clustering K-Means
+kmeans_func <- function(x, nclust){
+  km <- kmeans(as.matrix(x),
+               centers = nclust,
+               nstart = 25)
+  return(km$cluster)
+}
+
+# Bootstrap clustering
+boot_cluster <- clustboot(dist_data,
+                          nclust = 4,
+                          nboot = 50,
+                          algorithm = kmeans_func)
+```
+
+### 8.6.1 Consensus Matrix K-Means
+
+```{r}
+# Membentuk consensus matrix
+
+consensus_cluster <- consensusmatrix(
+  boot_cluster,
+  nclust = 4
+)
+
+# Menampilkan heatmap consensus matrix
+
+clustheatmap(
+  consensus_cluster,
+  "Consensus Matrix K-Means"
+)
+
+```
+
+**Consensus Matrix K-Means**
+
+<p style="text-align: justify;">
+Consensus Matrix digunakan untuk mengevaluasi kestabilan hasil clustering melalui proses bootstrap. Semakin pekat warna pada suatu blok, semakin sering pasangan observasi berada pada cluster yang sama selama proses pengulangan clustering.</p>
+
+<p style="text-align: justify;">
+Berdasarkan heatmap yang diperoleh, terlihat adanya blok-blok yang cukup jelas pada diagonal utama, yang menunjukkan bahwa sebagian besar anggota cluster memiliki kestabilan yang cukup baik. Namun, masih terdapat beberapa area dengan warna yang kurang pekat di sekitar batas cluster, yang mengindikasikan bahwa beberapa observasi dapat berpindah cluster pada proses bootstrap. Secara keseluruhan, hasil ini menunjukkan bahwa clustering K-Means memiliki tingkat kestabilan yang cukup baik.</p>
+
+## 8.7 Relative Validation (Bootstrap dan Consensus Matrix) Hierarchical Clustering
+
+```{r echo=TRUE, message=TRUE, warning=FALSE}
+library(kmed)
+
+# Matriks jarak
+dist_data <- dist(data_scaled)
+
+# Fungsi Hierarchical Clustering
+hc_func <- function(x, nclust){
+
+  hc <- hclust(as.dist(x),
+               method = "ward.D2")
+
+  cluster <- cutree(hc,
+                    k = nclust)
+
+  return(cluster)
+}
+
+# Bootstrap clustering
+boot_hc <- clustboot(dist_data,
+                     nclust = 4,
+                     nboot = 50,
+                     algorithm = hc_func)
+
+```
+
+
+### 8.7.1 Consensus Matrix Hierarchical Clustering
+
+```{r}
+# Membentuk consensus matrix
+
+consensus_hc <- consensusmatrix(
+  boot_hc,
+  nclust = 4
+)
+
+# Menampilkan heatmap consensus matrix
+
+clustheatmap(
+  consensus_hc,
+  "Consensus Matrix Hierarchical Clustering"
+)
+
+```
+
+**Consensus Matrix Hierarchical Clustering**
+
+<p style="text-align: justify;">
+Consensus Matrix digunakan untuk mengevaluasi kestabilan hasil clustering melalui proses bootstrap. Semakin pekat warna pada suatu blok, semakin sering pasangan observasi berada pada cluster yang sama selama proses pengulangan clustering.
+</p>
+
+<p style="text-align: justify;">
+Berdasarkan heatmap yang diperoleh, terlihat adanya beberapa blok pada diagonal utama yang menunjukkan bahwa sebagian observasi cenderung konsisten berada pada cluster yang sama. Namun, batas antar cluster terlihat kurang tegas dibandingkan hasil K-Means, yang ditunjukkan oleh masih adanya area dengan warna yang lebih samar dan pola yang kurang terpisah secara jelas. Hal ini mengindikasikan bahwa kestabilan hasil Hierarchical Clustering masih relatif lebih rendah.
+</p>
+
+<p style="text-align: justify;">
+Secara keseluruhan, hasil consensus matrix menunjukkan bahwa Hierarchical Clustering mampu membentuk kelompok data yang cukup stabil, namun konsistensi pengelompokannya masih belum sebaik metode K-Means.
+</p>
+
+# 9. Perbandingan Metode Clustering
+
+| Kriteria | K-Means | Hierarchical Clustering |
+|-----------|-----------|-----------|
+| Jumlah Cluster | 4 | 4 |
+| Silhouette Score | 0,4042 | 0,2670 |
+| Consensus Matrix | Pola cluster lebih jelas dan stabil | Pola cluster kurang jelas dan kurang stabil |
+| Kesimpulan | Lebih baik | Kurang baik |
+
+<p style="text-align: justify;">
+Berdasarkan hasil evaluasi menggunakan Silhouette Score dan Consensus Matrix, metode K-Means menghasilkan performa clustering yang lebih baik dibandingkan Hierarchical Clustering. Hal ini ditunjukkan oleh nilai Silhouette Score yang lebih tinggi, yaitu 0,4042 dibandingkan 0,2670. Selain itu, hasil Consensus Matrix menunjukkan bahwa cluster yang terbentuk oleh metode K-Means memiliki tingkat kestabilan yang lebih baik. Oleh karena itu, metode K-Means dipilih sebagai metode clustering yang paling sesuai untuk mengelompokkan pelanggan pada dataset ini.</p>
+
+# 10. Kesimpulan
+
+<p style="text-align: justify;">
+Berdasarkan hasil analisis clustering pada Wholesale Customers Dataset, diperoleh jumlah cluster optimal sebanyak 4 cluster berdasarkan hasil Elbow Method dan dendrogram Hierarchical Clustering. Proses clustering dilakukan menggunakan enam variabel numerik, yaitu Fresh, Milk, Grocery, Frozen, Detergents_Paper, dan Delicassen yang telah melalui proses scaling.
+</p>
+
+<p style="text-align: justify;">
+Selain itu, ditemukan satu observasi yang membentuk cluster tersendiri pada kedua metode clustering, yang mengindikasikan adanya pelanggan dengan pola pengeluaran yang sangat berbeda dibandingkan pelanggan lainnya.
+</p>
+
+<p style="text-align: justify;">
+Hasil clustering menunjukkan bahwa pelanggan dapat dikelompokkan ke dalam empat cluster dengan karakteristik pengeluaran yang berbeda. Baik metode K-Means maupun Hierarchical Clustering mampu membentuk kelompok pelanggan berdasarkan kemiripan pola pengeluaran pada berbagai kategori produk.
+</p>
+
+<p style="text-align: justify;">
+Berdasarkan hasil evaluasi menggunakan Silhouette Score dan Consensus Matrix, metode K-Means menghasilkan performa yang lebih baik dibandingkan Hierarchical Clustering. Hal ini ditunjukkan oleh nilai Silhouette Score yang lebih tinggi, yaitu sebesar 0,4042 dibandingkan 0,2670, serta pola cluster yang lebih jelas dan stabil pada consensus matrix. Oleh karena itu, metode K-Means dipilih sebagai metode clustering yang paling sesuai untuk mengelompokkan pelanggan pada dataset ini.
+</p>
